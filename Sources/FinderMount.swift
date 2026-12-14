@@ -21,7 +21,8 @@ struct FinderMount {
     // Runs on a worker thread until Finder or the app ejects this mount.
     // Only self-tests request a read-only remount on success.
     @discardableResult
-    func run(test: Bool = false, ready: (URL) throws -> Void) throws -> Volume? {
+    func run(test: Bool = false, prepareTestImage: (Int32) throws -> Void = { _ in },
+             ready: (URL) throws -> Void) throws -> Volume? {
         guard !test || drive.image else { throw Problem("The drive changed. Select it again.") }
         let files = FileManager.default
         guard files.isExecutableFile(atPath: helper.path) else {
@@ -53,6 +54,7 @@ struct FinderMount {
         let point = URL(fileURLWithPath: String(cString: canonical), isDirectory: true)
         free(canonical)
         let (_, restored) = try drive.exclusive(allowPrompt: !drive.image, restore: test) { fd in
+            if test { try prepareTestImage(fd) }
             let worker = Process()
             worker.executableURL = helper
             worker.arguments = [point.path, label, "/dev/\(drive.bsd)"]

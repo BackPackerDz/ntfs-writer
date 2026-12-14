@@ -122,7 +122,8 @@ struct Transfer {
         }
     }
 
-    private func write(to fd: Int32, update: Update) throws -> [String: SHA256.Digest] {
+    // Caller must hold the exclusive claim until the writer has closed.
+    func write(to fd: Int32, update: Update) throws -> [String: SHA256.Digest] {
         var writer: OpaquePointer?
         let status = nw_begin(fd, UInt64(bytes), UInt64(entries.count + 1), &writer)
         try check(status, name: folder)

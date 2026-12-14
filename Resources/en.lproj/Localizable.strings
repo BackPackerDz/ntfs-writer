@@ -121,7 +121,6 @@
 "Wait for copies to finish, then eject the writable drives in Finder or the menu bar before quitting." = "Wait for copies to finish, then eject the writable drives in Finder or the menu bar before quitting.";
 "Windows reserves this name. Choose a different folder name." = "Windows reserves this name. Choose a different folder name.";
 "Write to NTFS drives in Finder" = "Write to NTFS drives in Finder";
-"Writing a sample file…" = "Writing a sample file…";
 "Writing in Finder" = "Writing in Finder";
 "Writing is unavailable. Check this disk in Windows and shut Windows down completely." = "Writing is unavailable. Check this disk in Windows and shut Windows down completely.";
 "Your Mac wrote a file and read it back after ejecting." = "Your Mac wrote a file and read it back after ejecting.";

@@ -30,6 +30,8 @@ The Finder integration test uses the actual bundled worker on the same image. It
 
 Manual Finder acceptance uses an expendable NTFS image with a unique label. Enable and remember it, copy files with ⌘C and ⌘V, eject with ⌘E, detach the image and compare the on-disk data with ntfscat. Attach it again while the app runs. Verify that it becomes writable automatically, create a folder, forget the image, eject and inspect it offline again. Leave login settings unchanged unless testing login explicitly.
 
+The built-in test writes its fixture through the exclusive NTFS descriptor, confirms a writable local NFS mount in the kernel mount table and ejects it. It reads the fixture through the original Apple driver. The host app avoids opening files on its own network mount, which can block on macOS 26. The separate Finder test and manual paste exercise the client side.
+
 The optional preview tool requires an active macOS desktop. It renders the actual SwiftUI view for the two guides and checks the default, fallback and overridden languages. It has its own app identifier and never opens a disk.
 
 Before trusting a release on real hardware, test with an expendable USB data drive. Check a new batch and existing files from Windows as well as macOS. Do not test interruption or power loss on data you need. Report the macOS version, Mac model, drive type and steps to reproduce without including private file names or disk identifiers.

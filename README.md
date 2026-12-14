@@ -18,7 +18,7 @@ Apple Silicon · macOS 26 · English and French · Free and open source
 
 1. [Download the DMG](https://github.com/BackPackerDz/ntfs-writer/releases/download/v0.3.0-beta.1/NTFS-Writer.dmg), open it and drag **NTFS Writer** into **Applications**. Quit older versions first.
 2. Eject the installer and launch NTFS Writer. Read the [first launch note](#if-macos-blocks-the-first-launch) below.
-3. Before connecting a drive, click **Test Finder access**. The app writes to a temporary 64 MB NTFS disk image, ejects it and reads the sample back with macOS.
+3. Before connecting a drive, click **Test Finder access**. The app writes a sample to a temporary 64 MB NTFS image, checks that the Finder volume mounts writable, ejects it and reads the sample back through macOS.
 
 No Terminal commands, separate drivers, kernel extensions or restart. There is no account or telemetry. Use the globe in the top right to follow macOS or choose English or French. Other languages fall back to English.
 

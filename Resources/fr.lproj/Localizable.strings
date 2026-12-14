@@ -121,7 +121,6 @@
 "Wait for copies to finish, then eject the writable drives in Finder or the menu bar before quitting." = "Attends la fin des copies, puis éjecte les disques en écriture dans le Finder ou la barre des menus avant de quitter.";
 "Windows reserves this name. Choose a different folder name." = "Nom réservé par Windows. Choisis un autre nom pour le nouveau dossier.";
 "Write to NTFS drives in Finder" = "Écris sur tes disques NTFS dans le Finder";
-"Writing a sample file…" = "Écriture d’un fichier de test…";
 "Writing in Finder" = "Écriture dans le Finder";
 "Writing is unavailable. Check this disk in Windows and shut Windows down completely." = "Écriture indisponible. Vérifie ce disque sous Windows puis arrête complètement Windows.";
 "Your Mac wrote a file and read it back after ejecting." = "Ton Mac a écrit un fichier et l’a relu après éjection.";

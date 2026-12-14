@@ -50,27 +50,25 @@ enum SelfTest {
                   destination.capacity < 70_000_000 else {
                 throw Problem("macOS couldn’t open the test drive in read-only mode.")
             }
-            if finder {
-                update(.init(label: localized("Enabling writing…"), fraction: 0.15))
-                let folder = "Test"
-                let restored = try FinderMount(destination).run(test: true) { point in
-                    update(.init(label: localized("Writing a sample file…"), fraction: 0.50))
-                    // Match the integration test. A metadata-preserving copyfile
-                    // on a newly created local NFS mount can block macOS.
-                    let output = point.appendingPathComponent(folder, isDirectory: true)
-                    try files.createDirectory(at: output, withIntermediateDirectories: false)
-                    try original.write(to: output.appendingPathComponent(sample.lastPathComponent))
-                    update(.init(label: localized("Verifying files…"), fraction: 0.75))
-                }
-                guard let restored,
-                      try Data(contentsOf: restored.mount.appendingPathComponent(folder)
-                        .appendingPathComponent(sample.lastPathComponent)) == original else {
-                    throw Problem("The test copy didn’t match its original.")
-                }
-                return
-            }
             let transfer = try Transfer(sources: [sample], folder: "Test", volume: destination)
-            let output = try transfer.run(on: destination, allowPrompt: false, update: update)
+            let output: URL
+            if finder {
+                // Avoid accessing the NFS mount from its own GUI host. Write
+                // through the exclusive descriptor, confirm the live writable
+                // mount, then read back separately through Apple's NTFS driver.
+                // Tests/Finder.swift exercises the mounted client directly.
+                update(.init(label: localized("Preparing the drive…"), fraction: 0.03))
+                let restored = try FinderMount(destination).run(test: true, prepareTestImage: { fd in
+                    _ = try transfer.write(to: fd, update: update)
+                    update(.init(label: localized("Enabling writing…"), fraction: 0.80))
+                }) { _ in
+                    update(.init(label: localized("Verifying files…"), fraction: 0.91))
+                }
+                guard let restored else { throw Problem("The drive was disconnected.") }
+                output = restored.mount.appendingPathComponent("Test", isDirectory: true)
+            } else {
+                output = try transfer.run(on: destination, allowPrompt: false, update: update)
+            }
             guard try Data(contentsOf: output.appendingPathComponent(sample.lastPathComponent)) == original else {
                 throw Problem("The test copy didn’t match its original.")
             }

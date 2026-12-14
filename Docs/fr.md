@@ -12,7 +12,7 @@ Copie directement depuis le Finder vers un disque NTFS. L’application peut rec
 
 1. Quitte l’ancienne version, ouvre **NTFS-Writer.dmg** et glisse **NTFS Writer** dans **Applications**.
 2. Éjecte l’image d’installation et ouvre l’app. Le globe en haut à droite permet de choisir **Suivre macOS**, **English** ou **Français**. L’anglais est utilisé si la langue du Mac n’est pas disponible.
-3. Avant de connecter ton disque, clique sur **Tester le Finder**. L’app crée un disque NTFS virtuel de 64 Mo, écrit un fichier, éjecte le volume puis relit le fichier via macOS.
+3. Avant de connecter ton disque, clique sur **Tester le Finder**. L’app crée un disque NTFS virtuel de 64 Mo, écrit un fichier, vérifie que le Finder dispose d’un volume en écriture, éjecte le volume puis relit le fichier via macOS.
 
 La bêta est signée localement. Elle n’a pas de signature Developer ID ni de notarisation Apple. Si macOS bloque la première ouverture, consulte [les recommandations d’Apple](https://support.apple.com/fr-fr/102445) et [les empreintes SHA-256](https://github.com/BackPackerDz/ntfs-writer/releases/tag/v0.3.0-beta.1). Si tu fais confiance à ce téléchargement, cherche **Ouvrir quand même** dans **Réglages Système → Confidentialité et sécurité** après un premier essai. Si macOS signale un fichier endommagé ou malveillant, arrête-toi. Garde les protections du Mac activées.
 
