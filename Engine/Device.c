@@ -155,3 +155,44 @@ int nw_open(NWClaim *c, bool allowPrompt) {
     }
     return fd;
 }
+
+// Never request elevation just to identify a volume. Some removable drives
+// expose no UUID through Disk Arbitration, even when they have an NTFS serial.
+uint64_t nw_volume_serial(const char *bsd, uint64_t identity) {
+    if (!identity || nw_identity(bsd) != identity) return 0;
+    char node[80];
+    if (snprintf(node, sizeof(node), "/dev/r%s", bsd) >= (int)sizeof(node)) return 0;
+    int fd = open(node, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+    if (fd < 0) return 0;
+    unsigned char boot[4096];
+    uint64_t serial = 0;
+    struct stat st;
+    if (!fstat(fd, &st) && S_ISCHR(st.st_mode) &&
+        pread(fd, boot, sizeof(boot), 0) >= 512 &&
+        !memcmp(boot + 3, "NTFS    ", 8) && nw_identity(bsd) == identity)
+        memcpy(&serial, boot + 72, sizeof(serial));
+    close(fd);
+    return serial;
+}
+
+bool nw_finder_mounted(const char *path) {
+    struct statfs *mounts = NULL;
+    int count = getmntinfo_r_np(&mounts, MNT_NOWAIT);
+    bool found = false;
+    for (int i = 0; i < count; ++i) {
+        if (!strcmp(mounts[i].f_mntonname, path) &&
+            !strcmp(mounts[i].f_fstypename, "nfs") &&
+            mounts[i].f_mntfromname[0] == '<' &&
+            !(mounts[i].f_flags & MNT_RDONLY)) {
+            found = true;
+            break;
+        }
+    }
+    free(mounts);
+    return found;
+}
+
+// Ordinary eject only. A document or a copy in progress can veto this.
+bool nw_eject_finder(const char *path) {
+    return nw_finder_mounted(path) && unmount(path, 0) == 0;
+}

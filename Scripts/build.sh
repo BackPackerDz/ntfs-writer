@@ -32,6 +32,8 @@ clang "${ccflags[@]}" -IEngine -DHAVE_CONFIG_H -I"$ntfs" -I"$ntfs/include" Tests
     .build/Writer.o "$lib" -framework CoreFoundation -o .build/protection
 common=(-module-cache-path .build/modules -O -warnings-as-errors -import-objc-header Engine/Writer.h
         .build/Writer.o .build/Device.o "$lib" -framework DiskArbitration -framework IOKit)
+Scripts/finder.sh
+swiftc "${common[@]}" Sources/Language.swift Sources/Volume.swift Sources/FinderMount.swift Tests/Finder.swift -o .build/finder-test
 swiftc "${common[@]}" Sources/*.swift -o "$app/Contents/MacOS/NTFSWriter"
 swiftc "${common[@]}" Sources/Language.swift Sources/Volume.swift Sources/Transfer.swift Tests/Integration.swift -o .build/integration
 cp Info.plist "$app/Contents/Info.plist"
@@ -52,6 +54,6 @@ iconutil -c icns .build/AppIcon.iconset -o "$resources/AppIcon.icns"
 Scripts/source.sh
 cp dist/NTFS-Writer-source.zip "$resources/Source.zip"
 plutil -lint "$app/Contents/Info.plist"
-codesign --force --sign - --options runtime "$app"
+codesign --force --sign "${SIGN_IDENTITY:--}" --options runtime "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 echo "$app"

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import SwiftUI
 import AppKit
+import ServiceManagement
 
 #if !PREVIEW
 @main
@@ -15,14 +16,24 @@ struct WriterApp: App {
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
         .commands { CommandGroup(replacing: .newItem) { } }
+        MenuBarExtra("NTFS Writer", systemImage: "externaldrive.badge.checkmark") {
+            FinderMenu(model: delegate.model)
+        }
     }
 }
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = CopyModel()
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if !model.sessions.isEmpty {
+            let alert = NSAlert()
+            alert.messageText = localized("Eject your drives first")
+            alert.informativeText = localized("Wait for copies to finish, then eject the writable drives in Finder or the menu bar before quitting.")
+            alert.runModal()
+            return .terminateCancel
+        }
         if model.busy {
             NSSound.beep()
             sender.windows.first?.makeKeyAndOrderFront(nil)
@@ -36,6 +47,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 @MainActor
 final class CopyModel: ObservableObject {
+    @Published var finderMode = true
+    @Published var sessions: [FinderSession] = []
+    @Published var finderNote: String?
+    @Published var remembered = UserDefaults.standard.dictionary(forKey: CopyModel.trustKey) as? [String:String] ?? [:]
+    @Published var startsAtLogin = SMAppService.mainApp.status == .enabled
+    var finderPolicy = FinderPolicy()
     @Published var files: [URL] = []
     @Published var volumes: [Volume] = []
     @Published var selected: UInt64?
@@ -82,12 +99,15 @@ final class CopyModel: ObservableObject {
             scanning = false
             if !busy {
                 let previous = selected
-                volumes = found
+                volumes = found.filter { v in !sessions.contains { $0.id == v.id } }
+                let active = Set(sessions.compactMap { $0.drive.recognitionKey })
+                let candidates = finderPolicy.select(volumes, remembered: Set(remembered.keys), active: active)
+                for drive in candidates { activate(drive, remember: false) }
                 if target == nil {
                     // Replacing an unplugged device must never silently redirect a queued batch.
                     if previous != nil && !files.isEmpty { needsSelection = true }
                     if files.isEmpty { needsSelection = false }
-                    selected = found.count == 1 && !needsSelection ? found[0].id : nil
+                    selected = volumes.count == 1 && !needsSelection ? volumes[0].id : nil
                 }
                 if let complete, !found.contains(where: { $0.mount.path == complete.deletingLastPathComponent().path }) {
                     self.complete = nil
@@ -122,6 +142,8 @@ final class CopyModel: ObservableObject {
     func start(test: Bool) {
         guard !busy, test || (target != nil && !files.isEmpty && folderIssue == nil) else { return }
         testing = test
+        let finderTest = test && finderMode
+        finderNote = nil
         let volume = target, sources = files, directory = folder
         status = .init(label: localized("Preparing your files…"), fraction: 0)
         complete = nil
@@ -140,7 +162,7 @@ final class CopyModel: ObservableObject {
             }
             let result = Result<URL?, Error> {
                 if test {
-                    try SelfTest.run(update: update)
+                    try SelfTest.run(finder: finderTest, update: update)
                     return nil
                 }
                 guard let volume else { throw Problem("Choose a drive first.") }
@@ -192,9 +214,17 @@ struct CopyView: View {
     var body: some View {
         VStack(spacing: 18) {
             header
-            dropZone
-            destination
-            footer
+            Picker(localized("Mode"), selection: $model.finderMode) {
+                Text(verbatim: "Finder").tag(true)
+                Text(localized("Verified copy")).tag(false)
+            }.pickerStyle(.segmented).labelsHidden().controlSize(.large).disabled(model.busy)
+            if model.finderMode {
+                FinderPanel(model: model)
+            } else {
+                dropZone
+                destination
+                footer
+            }
         }
         .padding(.horizontal, 26).padding(.top, 20).padding(.bottom, 24)
         .frame(width: 570).foregroundStyle(ink)
@@ -203,6 +233,7 @@ struct CopyView: View {
         .onAppear { model.refresh() }
         #endif
         .environment(\.locale, Locale(identifier: language.code))
+        .onChange(of: model.finderMode) { model.testPassed = false }
         .onChange(of: language) { model.updateLanguage() }
         .alert(localized("Copy to “\(confirmation?.name ?? "")”?"), isPresented: $confirming) {
             Button(localized("Cancel"), role: .cancel) {}
@@ -216,7 +247,7 @@ struct CopyView: View {
         } message: {
             Text(localized("NTFS Writer will create “\(model.folder)” at the top level of the drive. The drive will briefly disappear from Finder. macOS may ask for permission.\n\nThis is a beta. Use a spare or backed-up drive and keep it connected until verification finishes."))
         }
-        .alert(localized("Couldn’t finish the transfer"), isPresented: Binding(get: { model.issue != nil },
+        .alert(localized("NTFS Writer needs attention"), isPresented: Binding(get: { model.issue != nil },
                                                            set: { if !$0 { model.issue = nil } })) {
             Button("OK") { model.issue = nil }
         } message: { Text(model.issue ?? "") }
@@ -227,7 +258,7 @@ struct CopyView: View {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 54, height: 54)
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: "NTFS Writer").font(.system(size: 23, weight: .bold))
-                Text(localized("Copy from your Mac to an NTFS drive")).foregroundStyle(.secondary)
+                Text(model.finderMode ? localized("Write to NTFS drives in Finder") : localized("Copy from your Mac to an NTFS drive")).foregroundStyle(.secondary)
             }
             Spacer()
             Menu {
@@ -249,18 +280,25 @@ struct CopyView: View {
             .buttonStyle(.plain).help(localized("How it works")).accessibilityLabel(localized("How it works"))
             .popover(isPresented: $help, arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(localized("Your first transfer")).font(.headline)
-                    Text(localized("1. Connect a backed-up NTFS drive and close any files open on it."))
-                    Text(localized("2. Drop files into this window. Check the drive and the new folder name."))
-                    Text(localized("3. Confirm the copy. Wait for verification before ejecting the drive in Finder."))
-                    Divider()
-                    Text(localized("Finder stays read-only. Each transfer creates a new folder. Symbolic links and Mac metadata aren’t supported."))
+                    if model.finderMode {
+                        Text(localized("Writing in Finder")).font(.headline)
+                        Text(localized("Enable a trusted drive once. Then use ⌘C and ⌘V in Finder, or drag files onto the drive."))
+                        Text(localized("Keep NTFS Writer running. Eject the drive and wait for writing to finish before unplugging it."))
+                        Text(localized("Finder can change and delete files. Use a backed-up drive. Choose Verified copy for SHA-256 checks."))
+                    } else {
+                        Text(localized("Your first transfer")).font(.headline)
+                        Text(localized("1. Connect a backed-up NTFS drive and close any files open on it."))
+                        Text(localized("2. Drop files into this window. Check the drive and the new folder name."))
+                        Text(localized("3. Confirm the copy. Wait for verification before ejecting the drive in Finder."))
+                        Divider()
+                        Text(localized("Finder stays read-only. Each transfer creates a new folder. Symbolic links and Mac metadata aren’t supported."))
+                    }
                     Text(localized("The test uses a temporary 64 MB disk image and a sample file."))
                     Button(localized("Run a test copy")) {
                         help = false
                         model.start(test: true)
                     }.disabled(model.busy)
-                    Text(verbatim: "NTFS Writer 0.2  •  Beta  •  NTFS-3G").font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: "NTFS Writer 0.3  •  Beta  •  NTFS-3G + OpenMacFUSE").font(.caption).foregroundStyle(.secondary)
                 }.frame(width: 310, alignment: .leading).padding(20).fixedSize(horizontal: false, vertical: true)
             }
         }

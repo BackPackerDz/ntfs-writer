@@ -18,7 +18,7 @@ enum SelfTest {
         return data
     }
 
-    static func run(update: Transfer.Update) throws {
+    static func run(finder: Bool, update: Transfer.Update) throws {
         update(.init(label: localized("Creating the test drive…"), fraction: 0.01))
         let files = FileManager.default
         let dir = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -49,6 +49,25 @@ enum SelfTest {
             guard let destination = Volume.list().first(where: { $0.id == identity && $0.bsd == bsd && $0.image }),
                   destination.capacity < 70_000_000 else {
                 throw Problem("macOS couldn’t open the test drive in read-only mode.")
+            }
+            if finder {
+                update(.init(label: localized("Enabling writing…"), fraction: 0.15))
+                let folder = "Test"
+                let restored = try FinderMount(destination).run(test: true) { point in
+                    update(.init(label: localized("Writing a sample file…"), fraction: 0.50))
+                    // Match the integration test. A metadata-preserving copyfile
+                    // on a newly created local NFS mount can block macOS.
+                    let output = point.appendingPathComponent(folder, isDirectory: true)
+                    try files.createDirectory(at: output, withIntermediateDirectories: false)
+                    try original.write(to: output.appendingPathComponent(sample.lastPathComponent))
+                    update(.init(label: localized("Verifying files…"), fraction: 0.75))
+                }
+                guard let restored,
+                      try Data(contentsOf: restored.mount.appendingPathComponent(folder)
+                        .appendingPathComponent(sample.lastPathComponent)) == original else {
+                    throw Problem("The test copy didn’t match its original.")
+                }
+                return
             }
             let transfer = try Transfer(sources: [sample], folder: "Test", volume: destination)
             let output = try transfer.run(on: destination, allowPrompt: false, update: update)

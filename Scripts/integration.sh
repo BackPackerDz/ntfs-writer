@@ -21,6 +21,7 @@ echo "$line"
 [[ "$line" =~ ^/dev/(disk[0-9]+)[[:space:]] ]] || exit 1
 disk="${BASH_REMATCH[1]}"
 .build/integration "$disk" "$name"
+.build/finder-test "$disk" "$name" "$PWD/dist/NTFS Writer.app/Contents/Helpers/NTFSFinder"
 hdiutil detach "/dev/$disk"
 disk=""
 .build/ntfs-3g-2026.11.30/ntfsprogs/ntfsfix -n "$image"

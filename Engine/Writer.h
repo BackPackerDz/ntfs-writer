@@ -22,3 +22,8 @@ NWClaim *nw_claim(const char *bsd, uint64_t identity);
 int nw_open(NWClaim *claim, bool allowPrompt);
 void nw_release(NWClaim *claim);
 bool nw_read_only_ntfs(const char *path);
+
+// Finder integration. A zero serial means that this disk cannot be remembered.
+uint64_t nw_volume_serial(const char *bsd, uint64_t identity);
+bool nw_finder_mounted(const char *path);
+bool nw_eject_finder(const char *path);

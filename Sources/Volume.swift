@@ -15,6 +15,7 @@ struct Volume: Identifiable, Equatable {
     let capacity: Int64
     let free: Int64
     let image: Bool
+    let recognitionKey: String?
 
     private static func diskutil(_ arguments: [String]) throws -> Data {
         let task = Process()
@@ -48,8 +49,14 @@ struct Volume: Identifiable, Equatable {
         else { return nil }
         let id = nw_identity(bsd)
         guard id != 0 else { return nil }
+        let image = info["BusProtocol"] as? String == "Disk Image"
+        let uuid = (info["DiskUUID"] as? String ?? info["VolumeUUID"] as? String)
+            .flatMap { UUID(uuidString: $0)?.uuidString }
+        let serial = nw_volume_serial(bsd, id)
+        let stableID = serial == 0 ? uuid : String(serial, radix: 16)
+        let key = stableID.map { "\(image ? "image" : "physical")-\(size)-\($0)" }
         return Volume(id: id, bsd: bsd, name: url.lastPathComponent, mount: url,
-                      capacity: size, free: free, image: info["BusProtocol"] as? String == "Disk Image")
+                      capacity: size, free: free, image: image, recognitionKey: key)
     }
 
     static func list() -> [Volume] {
@@ -59,10 +66,12 @@ struct Volume: Identifiable, Equatable {
     }
 
     // Disk Arbitration owns the claim until the last descriptor is closed.
-    // Always try to remount this exact device read-only, including after a refusal.
-    func access<T>(allowPrompt: Bool, _ operation: (Int32) throws -> T) throws -> (T, Volume) {
+    // A completed Finder session was ejected. A verified copy, test or failed
+    // activation needs the original read-only mount back.
+    func exclusive<T>(allowPrompt: Bool, restore: Bool,
+                      _ operation: (Int32) throws -> T) throws -> (T, Volume?) {
         guard let now = Self.inspect(mount), now.id == id, now.bsd == bsd,
-              now.capacity == capacity else { throw Problem("The drive changed. Select it again.") }
+              now.capacity == capacity, now.recognitionKey == recognitionKey else { throw Problem("The drive changed. Select it again.") }
         do { _ = try Self.diskutil(["unmount", mount.path]) }
         catch { throw Problem("“\(name)” is busy. Close any files open on it and try again.") }
 
@@ -77,6 +86,7 @@ struct Volume: Identifiable, Equatable {
             return try operation(fd)
         }
 
+        if !restore, case .success(let value) = result { return (value, nil) }
         let restored: Volume?
         if nw_identity(bsd) == id {
             _ = try? Self.diskutil(["mount", "readOnly", bsd])
@@ -93,5 +103,11 @@ struct Volume: Identifiable, Equatable {
             throw Problem("\(cause) The drive is no longer visible. Check it in Disk Utility.")
         }
         return (try result.get(), restored)
+    }
+
+    func access<T>(allowPrompt: Bool, _ operation: (Int32) throws -> T) throws -> (T, Volume) {
+        let (value, volume) = try exclusive(allowPrompt: allowPrompt, restore: true, operation)
+        guard let volume else { throw Problem("The drive was disconnected.") }
+        return (value, volume)
     }
 }

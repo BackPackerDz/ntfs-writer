@@ -15,6 +15,7 @@ for dir in Sources Scripts Engine Tests; do
         if [[ -f "$file" ]]; then cp "$file" "$tmp/$name/$dir/"; fi
     done
 done
+cp .build/omf.tgz "$tmp/$name/Vendor/openmacfuse.tgz"
 cp .build/ntfs.tgz "$tmp/$name/Vendor/ntfs-3g-$version.tgz"
 (cd "$tmp" && zip -q -X -r source.zip "$name" -x "*/.DS_Store")
 mv "$tmp/source.zip" dist/NTFS-Writer-source.zip

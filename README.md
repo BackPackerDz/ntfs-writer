@@ -2,79 +2,59 @@
 
 # NTFS Writer
 
-**Copy files from your Mac to an NTFS drive. Verify every copy.**
+**Paste files straight into Finder on a Windows NTFS drive.**
 
-[**Download NTFS Writer for Mac ↓**](https://github.com/BackPackerDz/ntfs-writer/releases/download/v0.2.0-beta.1/NTFS-Writer.dmg) · [Install guide](#install) · [Français](Docs/fr.md) · [Release files](https://github.com/BackPackerDz/ntfs-writer/releases/tag/v0.2.0-beta.1)
+[**Download NTFS Writer for Mac ↓**](https://github.com/BackPackerDz/ntfs-writer/releases/download/v0.3.0-beta.1/NTFS-Writer.dmg) · [Install guide](#install) · [Français](Docs/fr.md) · [Release files](https://github.com/BackPackerDz/ntfs-writer/releases/tag/v0.3.0-beta.1)
 
 Apple Silicon · macOS 26 · English and French · Free and open source
 
-<img src="Docs/app.png" width="680" alt="NTFS Writer with a file drop area, drive selector and Try a test copy button">
+<img src="Docs/app.png" width="680" alt="NTFS Writer with Finder mode selected, automatic access settings and the Finder test">
 
 </div>
 
-If Finder can read your Windows drive but won’t let you paste files onto it, drop them into NTFS Writer. The app creates a new folder on the drive, copies your files, then reads them back through macOS to check the contents. Finder stays read-only.
-
-**Public beta.** Tested on NTFS disk images. Physical USB drives and Windows readback still need testing. Start with the built-in test and use a spare or backed-up drive. The beta has a local signature and hasn’t been notarized by Apple.
+**Public beta. Use a spare or backed-up drive.** We tested actual Finder copy and paste, folder creation, ejection and automatic reconnection on virtual NTFS volumes on macOS 26.6.2. Physical USB drives, administrator prompts, starting at login and reading the result on Windows still need testing.
 
 ## Install
 
-1. [Download the DMG](https://github.com/BackPackerDz/ntfs-writer/releases/download/v0.2.0-beta.1/NTFS-Writer.dmg). Open it, then drag **NTFS Writer** onto **Applications**.
-2. Eject the installer. Open **NTFS Writer** from Applications.
-3. With no external drive connected, choose **Try a test copy**. Wait for **Test copy verified**. This writes and checks a sample file on a temporary 64 MiB NTFS image, then removes the image.
+1. [Download the DMG](https://github.com/BackPackerDz/ntfs-writer/releases/download/v0.3.0-beta.1/NTFS-Writer.dmg), open it and drag **NTFS Writer** into **Applications**. Quit older versions first.
+2. Eject the installer and launch NTFS Writer. Read the [first launch note](#if-macos-blocks-the-first-launch) below.
+3. Before connecting a drive, click **Test Finder access**. The app writes to a temporary 64 MB NTFS disk image, ejects it and reads the sample back with macOS.
 
-No Terminal commands, Homebrew, macFUSE, kernel extension or restart are needed to use the app. All transfers run locally. There’s no account, telemetry or background service.
+No Terminal commands, separate drivers, kernel extensions or restart. There is no account or telemetry. Use the globe in the top right to follow macOS or choose English or French. Other languages fall back to English.
 
 ### If macOS blocks the first launch
 
-This beta has no Developer ID signature. If you trust this project and have verified the download, try opening the app once, then go to **System Settings → Privacy & Security**. Look for **Open Anyway** next to NTFS Writer and review the confirmation. [Apple explains the risks and steps here](https://support.apple.com/en-us/102445).
+The beta is signed locally and has no Developer ID signature or Apple notarization. Review the [release checksums](https://github.com/BackPackerDz/ntfs-writer/releases/tag/v0.3.0-beta.1) and [Apple’s guidance](https://support.apple.com/en-us/102445). If you trust this download, try opening the app once, then look for **Open Anyway** under **System Settings → Privacy & Security**. If macOS reports damage or malware, stop. Keep Gatekeeper enabled.
 
-If the file is reported as damaged or malicious, stop. Keep Gatekeeper enabled. The [release page](https://github.com/BackPackerDz/ntfs-writer/releases/tag/v0.2.0-beta.1) includes SHA-256 checksums and the complete source archive.
+## Use Finder
 
-## Copy your files
+1. Plug in a trusted NTFS drive. Close open files on it. In **Finder** mode, choose **Enable writing** beside the correct drive.
+2. Choose **Enable and remember** for automatic access or **Enable once** for this session. The drive briefly disappears. macOS may ask for permission, including on subsequent connections.
+3. Wait for **Read & write in Finder**. Click **Show in Finder** and double-click the drive icon. You can also press **⇧⌘C** in Finder and open the drive under Computer. Paste with **⌘V**, drag files, create folders or rename items. **Deletions can bypass the Trash.**
+4. After all transfers finish, eject the volume in Finder with **⌘E** or use the app’s eject button. Wait for NTFS Writer to confirm that writing has finished. Eject any other partitions on the same device before unplugging.
 
-1. Connect a trusted NTFS data drive. Close any files open on it.
-2. Drop files or folders into the app, or choose **Browse files**. Check the drive name and the new folder name.
-3. Select **Copy to drive** and confirm. macOS may ask for access to the drive. It briefly disappears from Finder while NTFS Writer has exclusive access.
-4. Keep the drive connected until **Copy verified** appears. Choose **Show in Finder** to review the folder. Eject the drive in Finder before disconnecting it.
+Closing the window leaves NTFS Writer in the menu bar. **Automatic access → Open at login** is optional. A remembered drive reconnects automatically while the app runs. **Forget** stops future automatic activation without interrupting the current session. A drive without a readable stable identifier can only be enabled once. A cloned volume can share an identifier, so only remember trusted media.
 
-Each transfer goes into a fresh folder at the top level of the drive. The app refuses name collisions. It compares a SHA-256 digest for each file after the drive returns to Finder. Keep your originals, especially if the copy was interrupted.
+## Choose the right mode
 
-## Language
+| | Finder | Verified copy |
+|---|---|---|
+| Destination | An existing or new folder | A fresh top-level folder |
+| Changes to existing files | Edit, replace, rename or delete | Refuses conflicts |
+| Verification | Normal Finder copying | SHA-256 readback of every file |
+| Access | Writable until ejected | Returns to read-only after each batch |
 
-Click the **globe** in the top right to choose **Use macOS language**, **English** or **Français**. The app follows macOS by default and falls back to English. The choice is saved on this Mac. Native macOS dialogs follow the system’s app language. [French guide](Docs/fr.md) · [Add a translation](Docs/development.md#translations)
+For **Verified copy**, start with the drive mounted read-only. If needed, forget it, eject it and reconnect it. Drop files or folders into the app, confirm the drive and folder name, then wait for **Copy verified**. This mode copies ordinary file contents and structure. It skips nested .DS_Store files, rejects symbolic links and omits Mac metadata, resource forks and timestamps. Keep the originals.
 
-## Common questions
+## What to expect
 
-<details>
-<summary>Why isn’t my drive listed?</summary>
-
-Check that Finder can open the drive. Select it and press **⌘I** to check the format. NTFS Writer lists external NTFS volumes that macOS mounted read-only on writable media. It skips internal drives, locked BitLocker volumes, and drives already mounted for writing. Use the refresh arrow after reconnecting the drive.
-
-</details>
-
-<details>
-<summary>Why did the transfer stop?</summary>
-
-A busy disk, a duplicate name, a Windows-incompatible filename or insufficient space can stop a transfer. If Windows left the drive hibernated or flagged it for checking, inspect it in Windows and fully shut down Windows before reconnecting it. NTFS Writer does not force an unmount or attempt disk repairs. An interrupted transfer may leave an incomplete folder. Losing power or unplugging the drive during a write can damage the filesystem.
-
-</details>
-
-<details>
-<summary>What gets copied?</summary>
-
-Regular files, their data and the folder structure, including empty folders. The app skips nested .DS_Store files. It rejects symbolic links and special files. Mac permissions, original timestamps, extended attributes and resource forks are not preserved. Avoid copying applications or Photos libraries with this beta.
-
-</details>
-
-<details>
-<summary>How do I uninstall it?</summary>
-
-Wait for any transfer to finish, quit NTFS Writer and move the app from Applications to the Trash. There’s no separate driver to remove.
-
-</details>
+- Finder mode uses a private Unix socket on this Mac with [OpenMacFUSE](https://github.com/ntfstool/openmacfuse) and the built-in NFS client. Files go to the NTFS disk. The app opens no network port. macOS treats the writable mount as a network volume. You may see hidden `._` metadata files on Windows. Running programs from the mounted volume is disabled.
+- Only external read-only NTFS mounts on writable media are eligible. Internal drives, locked BitLocker volumes and volumes already mounted writable are skipped. Avoid application bundles and Photos libraries.
+- A busy, dirty or hibernated drive may be refused. Close files, check the drive on Windows and shut Windows down completely. NTFS Writer does not force a busy physical disk offline or repair it. An interruption can leave incomplete data or damage a filesystem.
+- To uninstall, turn off **Open at login** if enabled, eject writable drives, quit from the menu bar and move NTFS Writer to the Trash.
 
 ## For developers
 
 [Build, test and translate the app](Docs/development.md) · [Report a problem](https://github.com/BackPackerDz/ntfs-writer/issues/new)
 
-NTFS Writer is distributed under [GPL v2 or later](LICENSE), without warranty. It links the open-source [NTFS-3G library](https://github.com/tuxera/ntfs-3g) by Tuxera and contributors. The DMG includes the corresponding sources in the application bundle.
+NTFS Writer is distributed under [GPL v2 or later](LICENSE), without warranty. It uses [NTFS-3G](https://github.com/tuxera/ntfs-3g) by Tuxera and contributors and [OpenMacFUSE](https://github.com/ntfstool/openmacfuse) by the OpenMacFUSE Authors (MIT). The DMG includes the corresponding source and notices in the application bundle.

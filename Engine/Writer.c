@@ -167,3 +167,8 @@ int nw_end(NWWriter *w) {
     free(w);
     return status;
 }
+
+// Borrowed by the Finder worker. nw_end remains the sole owner of the volume.
+struct _ntfs_volume *nw_borrow_volume(NWWriter *writer) {
+    return writer->volume;
+}
