@@ -239,6 +239,8 @@ struct CopyView: View {
             } label: {
                 Image(systemName: "globe").font(.system(size: 18))
             }
+            // Native menus cache their item titles independently of the window.
+            .id(language)
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().disabled(model.busy)
             .help(localized("Language")).accessibilityLabel(localized("Language"))
             Button { help.toggle() } label: {
